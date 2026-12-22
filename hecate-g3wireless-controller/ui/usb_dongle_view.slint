@@ -1,0 +1,298 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, UiTone } from "theme.slint";
+import { ShellBridge, DongleBridge } from "bridges.slint";
+import { Texts } from "i18n.slint";
+import { Divider, SectionCard, FluentBanner, MetricTile, FluentActionBtn, PromptVolumeControl, AutoOffCommandGroup } from "components.slint";
+
+export component UsbDongleView inherits Rectangle {
+    // Remote controls need the RF link and an idle USB worker
+    property <bool> remote-ready: DongleBridge.rf-linked && !ShellBridge.usb-busy;
+
+    background: transparent;
+
+    ScrollView {
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-lg;
+            alignment: start;
+
+            // Card 1: Dongle overview
+            SectionCard {
+                title: Texts.device-status;
+                badge-text: DongleBridge.vendor-descriptor-ok ? Texts.status-connected : Texts.status-needs-quirk;
+                badge-tone: DongleBridge.vendor-descriptor-ok ? UiTone.success : UiTone.warning;
+
+                HorizontalLayout {
+                    spacing: Theme.space-md;
+
+                    MetricTile {
+                        label: Texts.serial-number;
+                        value: DongleBridge.serial;
+                    }
+
+                    MetricTile {
+                        label: Texts.firmware-version;
+                        value: DongleBridge.firmware-version;
+                        value-tone: UiTone.info;
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            text: ShellBridge.usb-busy ? Texts.working : Texts.refresh-status;
+                            primary: true;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => { DongleBridge.refresh-status(); }
+                        }
+                    }
+                }
+            }
+
+            // Card 2: RF-linked headset, read and controlled through the dongle
+            SectionCard {
+                title: Texts.linked-headset;
+                badge-text: DongleBridge.rf-linked ? Texts.status-connected : Texts.not-connected;
+                badge-tone: DongleBridge.rf-linked ? UiTone.success : UiTone.neutral;
+
+                if !DongleBridge.rf-linked : FluentBanner {
+                    severity: UiTone.warning;
+                    title: Texts.headset-not-linked-title;
+                    message: Texts.headset-not-linked-message;
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-md;
+
+                    MetricTile {
+                        label: Texts.headset-mac;
+                        value: DongleBridge.rf-linked ? DongleBridge.paired-headset-mac : "—";
+                    }
+
+                    MetricTile {
+                        label: Texts.firmware-version;
+                        value: DongleBridge.rf-linked ? DongleBridge.linked-headset-fw : "—";
+                        value-tone: DongleBridge.rf-linked ? UiTone.info : UiTone.neutral;
+                    }
+
+                    MetricTile {
+                        label: Texts.battery-level;
+                        value: DongleBridge.linked-headset-battery-text;
+                        value-tone: (!DongleBridge.rf-linked || DongleBridge.linked-headset-battery < 0) ? UiTone.neutral : (DongleBridge.linked-headset-battery <= 20 ? UiTone.danger : UiTone.success);
+                    }
+                }
+            }
+
+            // Card 3: Remote onboard EQ gate and prompt-tone triggers (write-only commands)
+            SectionCard {
+                title: Texts.sound-settings;
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.onboard-eq-title;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    Text {
+                        text: Texts.onboard-eq-description;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.onboard-eq-on;
+                            enabled-state: root.remote-ready;
+                            clicked => { DongleBridge.set-remote-onboard-dsp(true); }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.onboard-eq-off;
+                            enabled-state: root.remote-ready;
+                            clicked => { DongleBridge.set-remote-onboard-dsp(false); }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.sound-prompt-title;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    Text {
+                        text: Texts.sound-prompt-description;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.music-prompt;
+                            enabled-state: root.remote-ready;
+                            clicked => { DongleBridge.select-remote-sound-mode(2); }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.game-prompt;
+                            enabled-state: root.remote-ready;
+                            clicked => { DongleBridge.select-remote-sound-mode(3); }
+                        }
+                    }
+                }
+            }
+
+            // Card 4: Prompt volume and auto-off timer
+            SectionCard {
+                title: Texts.general-settings;
+
+                PromptVolumeControl {
+                    volume <=> DongleBridge.remote-prompt-volume;
+                    enabled-state: DongleBridge.rf-linked;
+                    apply(v) => { DongleBridge.apply-remote-prompt-volume(v); }
+                }
+
+                Divider {}
+
+                AutoOffCommandGroup {
+                    enabled-state: root.remote-ready;
+                    select(m) => { DongleBridge.select-remote-auto-off(m); }
+                }
+            }
+
+            // Card 5: Headset mode, pairing and maintenance
+            SectionCard {
+                title: Texts.connection-maintenance;
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.headset-connection-mode;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.switch-to-bluetooth;
+                            enabled-state: root.remote-ready;
+                            clicked => { DongleBridge.remote-switch-connection-mode(1); }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.switch-to-usb;
+                            enabled-state: root.remote-ready;
+                            clicked => { DongleBridge.remote-switch-connection-mode(2); }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.pairing-24g;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.dongle-pairing;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => { DongleBridge.start-pairing(); }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.pair-together;
+                            primary: ShellBridge.headset-also-connected;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => { ShellBridge.start-coordinated-pairing(); }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.maintenance;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.clear-bt-pairings;
+                            enabled-state: root.remote-ready;
+                            danger: true;
+                            clicked => {
+                                ShellBridge.request-confirm-action("dongle-remote-clear-bt");
+                            }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.reset-dongle;
+                            danger: true;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => {
+                                ShellBridge.request-confirm-action("dongle-reset-record");
+                            }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.dongle-enter-uboot;
+                            danger: true;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => {
+                                ShellBridge.request-confirm-action("dongle-enter-uboot");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

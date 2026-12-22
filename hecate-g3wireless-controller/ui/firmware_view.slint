@@ -1,0 +1,265 @@
+import { ScrollView, LineEdit } from "std-widgets.slint";
+import { Theme, UiTone, UiFirmwareTarget } from "theme.slint";
+import { ShellBridge, FirmwareBridge } from "bridges.slint";
+import { Texts } from "i18n.slint";
+import { Divider, SectionCard, FluentBanner, MetricTile, OptionCardBtn, FluentActionBtn } from "components.slint";
+
+export component FirmwareView inherits Rectangle {
+    background: transparent;
+
+    // A typed path is validated once typing pauses; browsing, Enter and the
+    // source cards validate at once.
+    path-debounce := Timer {
+        interval: 500ms;
+        running: false;
+        triggered => {
+            self.stop();
+            FirmwareBridge.inspect-selected-ufw();
+        }
+    }
+
+    ScrollView {
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-lg;
+            alignment: start;
+
+            // Card 1: Target and package selection
+            SectionCard {
+                title: Texts.fw-select-title;
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.fw-target;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-md;
+
+                        OptionCardBtn {
+                            title: Texts.fw-target-headset;
+                            subtitle: Texts.fw-target-headset-description;
+                            selected: FirmwareBridge.target == UiFirmwareTarget.headset;
+                            enabled-state: !FirmwareBridge.flashing-in-progress;
+                            clicked => { FirmwareBridge.choose-target(UiFirmwareTarget.headset); }
+                        }
+
+                        OptionCardBtn {
+                            title: Texts.fw-target-dongle;
+                            subtitle: Texts.fw-target-dongle-description;
+                            selected: FirmwareBridge.target == UiFirmwareTarget.dongle;
+                            enabled-state: !FirmwareBridge.flashing-in-progress;
+                            clicked => { FirmwareBridge.choose-target(UiFirmwareTarget.dongle); }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                VerticalLayout {
+                    spacing: 8px;
+
+                    Text {
+                        text: Texts.fw-source;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-md;
+
+                        OptionCardBtn {
+                            title: Texts.fw-bundled;
+                            subtitle: FirmwareBridge.target == UiFirmwareTarget.headset
+                                ? Texts.fw-bundled-headset
+                                : Texts.fw-bundled-dongle;
+                            selected: FirmwareBridge.use-bundled-firmware;
+                            enabled-state: !FirmwareBridge.flashing-in-progress;
+                            clicked => {
+                                FirmwareBridge.use-bundled-firmware = true;
+                                FirmwareBridge.inspect-selected-ufw();
+                            }
+                        }
+
+                        OptionCardBtn {
+                            title: Texts.fw-local;
+                            subtitle: Texts.fw-local-description;
+                            selected: !FirmwareBridge.use-bundled-firmware;
+                            enabled-state: !FirmwareBridge.flashing-in-progress;
+                            clicked => {
+                                FirmwareBridge.use-bundled-firmware = false;
+                                FirmwareBridge.inspect-selected-ufw();
+                            }
+                        }
+                    }
+
+                    if !FirmwareBridge.use-bundled-firmware : HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            enabled: !FirmwareBridge.flashing-in-progress;
+                            text <=> FirmwareBridge.custom-ufw-path;
+                            placeholder-text: Texts.fw-path-placeholder;
+                            edited => {
+                                path-debounce.start();
+                                path-debounce.restart();
+                            }
+                            accepted => {
+                                path-debounce.stop();
+                                FirmwareBridge.inspect-selected-ufw();
+                            }
+                        }
+
+                        FluentActionBtn {
+                            text: Texts.browse;
+                            primary: FirmwareBridge.custom-ufw-path == "";
+                            enabled-state: !FirmwareBridge.flashing-in-progress;
+                            clicked => {
+                                path-debounce.stop();
+                                FirmwareBridge.browse-custom-ufw();
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Card 2: Package and device status
+            SectionCard {
+                title: Texts.fw-status-title;
+                subtitle: FirmwareBridge.ufw-summary-title;
+
+                HorizontalLayout {
+                    spacing: Theme.space-md;
+
+                    MetricTile {
+                        label: Texts.fw-size;
+                        value: FirmwareBridge.ufw-payload-size;
+                    }
+
+                    MetricTile {
+                        label: Texts.fw-verdict;
+                        value: FirmwareBridge.ufw-verdict;
+                        value-tone: FirmwareBridge.ufw-valid ? UiTone.success : UiTone.danger;
+                    }
+
+                    MetricTile {
+                        label: Texts.fw-update-device;
+                        value: FirmwareBridge.uboot-device-label;
+                        value-tone: FirmwareBridge.uboot-device-ready ? UiTone.success : UiTone.warning;
+                    }
+                }
+            }
+
+            // Card 3: Flashing progress and execution
+            SectionCard {
+                title: Texts.fw-start-title;
+
+                FluentBanner {
+                    severity: FirmwareBridge.flashing-in-progress ? UiTone.danger : UiTone.warning;
+                    title: FirmwareBridge.flashing-in-progress ? Texts.fw-flashing-warning : Texts.fw-before-update;
+                    message: Texts.fw-flash-note;
+                }
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+
+                        Text {
+                            text: FirmwareBridge.flash-stage-text;
+                            font-size: Theme.font-sm;
+                            font-weight: 700;
+                            color: Theme.text-primary;
+                        }
+
+                        Text {
+                            text: FirmwareBridge.flash-progress-percent + "%";
+                            font-size: Theme.font-md;
+                            font-weight: 800;
+                            color: Theme.accent;
+                        }
+                    }
+
+                    Rectangle {
+                        height: 12px;
+                        border-radius: 6px;
+                        background: Theme.card-alt-bg;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+                        clip: true;
+
+                        // Plain child geometry: a layout here would feed the
+                        // fill width back into the track's minimum width.
+                        Rectangle {
+                            x: 0;
+                            y: 0;
+                            width: parent.width * Math.clamp(FirmwareBridge.flash-progress-percent, 0, 100) / 100.0;
+                            height: parent.height;
+                            border-radius: 5px;
+                            background: FirmwareBridge.flashing-in-progress ? Theme.purple : Theme.accent-primary;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-md;
+
+                    FluentActionBtn {
+                        horizontal-stretch: 1;
+                        text: Texts.fw-start-flash;
+                        primary: FirmwareBridge.ufw-valid && FirmwareBridge.uboot-device-ready && !FirmwareBridge.flashing-in-progress;
+                        enabled-state: FirmwareBridge.ufw-valid && FirmwareBridge.uboot-device-ready && !FirmwareBridge.flashing-in-progress;
+                        clicked => {
+                            ShellBridge.request-confirm-action("start-ufw-flash");
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 4px;
+
+                    Text {
+                        text: Texts.fw-log;
+                        font-size: Theme.font-xs;
+                        font-weight: 700;
+                        color: Theme.text-secondary;
+                    }
+
+                    Rectangle {
+                        height: 150px;
+                        background: Theme.window-bg;
+                        border-radius: Theme.radius-md;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+                        clip: true;
+
+                        ScrollView {
+                            width: 100%;
+                            height: 100%;
+
+                            VerticalLayout {
+                                padding: 10px;
+                                alignment: start;
+
+                                Text {
+                                    text: FirmwareBridge.flash-log-text;
+                                    font-size: Theme.font-xs;
+                                    color: Theme.text-secondary;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

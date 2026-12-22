@@ -1,0 +1,34 @@
+dir = "docs"
+site_prefix = ""
+validate_on_write = true
+
+[scan]
+exclude = ["**/*.assets/**/*.[mM][dD]"]
+
+[schema]
+
+[[schema.bind]]
+glob = "**/*.md"
+type = "article"
+
+[schema.types.article]
+
+[schema.default]
+required = ["title", "local", "description", "tags"]
+
+[schema.default.properties.title]
+type = "string"
+
+[schema.default.properties.local]
+type = "boolean"
+
+[schema.default.properties.description]
+type = "string"
+pattern = '^[^\r\n]+$'
+
+[schema.default.properties.tags]
+type = "list"
+
+[schema.default.properties.eager]
+type = "enum"
+values = ["off", "short", "full"]

@@ -1,0 +1,49 @@
+[package]
+name = "hecate-g3wireless-controller"
+version = "0.4.0"
+edition = "2021"
+description = "Standalone cross-platform controller for Edifier HECATE G3 Wireless (USB Headset, 2.4G Dongle, Bluetooth, and Jieli UBOOT firmware updater)"
+license = "MIT OR Apache-2.0"
+
+[workspace]
+members = [".", "jieli-flasher"]
+
+[dependencies]
+jieli-flasher = { path = "jieli-flasher", default-features = false }
+slint = { version = "1.18", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-default",
+    "renderer-femtovg",
+    "renderer-software",
+] }
+hidapi = { version = "2.6", default-features = false, features = ["linux-static-hidraw", "windows-native"] }
+libc = "0.2"
+thiserror = "2"
+socket2 = { version = "0.6", features = ["all"] }
+arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+rfd = "0.16"
+i18n-embed = { version = "0.16.0", features = ["fluent-system", "desktop-requester"] }
+i18n-embed-fl = "0.10.1"
+rust-embed = "8.14.0"
+unic-langid = "0.9.6"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+udev = "0.9"
+# BlueZ device enumeration over the system bus (already in the tree via rfd).
+zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Devices_Bluetooth",
+    "Win32_Networking_WinSock",
+] }
+
+[build-dependencies]
+slint-build = "1.18"
+
+[dev-dependencies]
+fluent-bundle = "0.16"
+fluent-syntax = "0.12"
+i-slint-backend-testing = "1.18"

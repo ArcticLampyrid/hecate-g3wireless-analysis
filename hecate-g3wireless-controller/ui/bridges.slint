@@ -1,0 +1,206 @@
+// Rust <-> UI bridges. Each global is one workspace's state and callbacks;
+// views read and write them directly, so `AppWindow` forwards nothing.
+// Rust projects `AppState` into these globals (`src/state.rs`) and wires the
+// callbacks (`src/controller/mod.rs`). Every string property carries text
+// already localized by Rust; the defaults below are English placeholders
+// that the first projection replaces.
+import { SidebarDeviceItem, EqBandItem, UiTone, UiDeviceKind, UiFirmwareTarget } from "theme.slint";
+
+// Navigation, status line, busy flags and the confirmation dialog.
+export global ShellBridge {
+    in property <[SidebarDeviceItem]> devices: [];
+    in-out property <int> selected-device-index: 0;
+    // Kind of the selected entry, used when `devices` cannot be indexed.
+    in property <UiDeviceKind> active-device-kind: UiDeviceKind.none;
+    in property <bool> is-linux: true;
+    in property <bool> linux-quirk-ok: true;
+    in-out property <bool> showing-linux-quirk-view: false;
+
+    in property <string> status-message: "Ready";
+    in property <UiTone> status-tone: UiTone.neutral;
+
+    // Language selector: entries in Rust's preference order (Auto, then
+    // each catalog); the index is the selected entry.
+    in property <[string]> language-options: ["Auto (System)", "English"];
+    in-out property <int> language-index: 0;
+
+    // Work in flight, projected from the controller's busy state
+    in property <bool> usb-busy: false;   // USB worker jobs queued/running or a USB-blocking exclusive op
+    in property <bool> bt-busy: false;    // Bluetooth worker jobs queued/running (scan, connect, settings)
+    in property <bool> quirk-busy: false; // privileged Linux quirk helper running
+    in property <bool> headset-also-connected: false;
+    in property <bool> dongle-also-connected: false;
+
+    // Confirmation dialog; Rust fills the canonical text for an action id.
+    in-out property <bool> confirm-dialog-open: false;
+    in property <string> confirm-action-id: "";
+    in property <string> confirm-title: "";
+    in property <string> confirm-description: "";
+    in property <string> confirm-warning: "";
+    in property <bool> confirm-danger: true; // erases data, powers off or enters the bootloader
+
+    out property <bool> has-selection: self.devices.length > 0 && self.selected-device-index >= 0 && self.selected-device-index < self.devices.length;
+    out property <UiDeviceKind> resolved-device-kind: self.has-selection ? self.devices[self.selected-device-index].device-kind : self.active-device-kind;
+    out property <bool> showing-device-workspace: !self.showing-linux-quirk-view;
+
+    callback select-device(int, string);
+    callback refresh-devices();
+    callback scan-bluetooth();
+    callback toggle-linux-quirk-view();
+    // Rust fills the dialog with the canonical text of `id` or rejects it.
+    callback request-confirm-action(string);
+    callback confirm-action-accepted(string);
+    callback confirm-action-cancelled();
+    // Pair the headset and the dongle through the dongle.
+    callback start-coordinated-pairing();
+    callback select-language(int);
+
+    public function show-workspace() {
+        self.showing-linux-quirk-view = false;
+    }
+    public function show-linux-quirk-view() {
+        self.showing-linux-quirk-view = true;
+    }
+    public function choose-device(index: int, id: string) {
+        self.selected-device-index = index;
+        self.show-workspace();
+        self.select-device(index, id);
+    }
+    public function flip-linux-quirk-view() {
+        if (self.showing-linux-quirk-view) { self.show-workspace(); } else { self.show-linux-quirk-view(); }
+        self.toggle-linux-quirk-view();
+    }
+}
+
+// USB headset workspace. The onboard EQ gate, prompt-tone triggers and
+// auto-off are plain commands without readback; prompt volume applies on change.
+// Command 06: 00/01 bypass/enable the onboard EQ gate (re-applying the preset
+// stored on the headset); 02/03 only play the music/game voice prompt on the
+// G3 Wireless firmware and leave the active onboard EQ untouched.
+export global HeadsetBridge {
+    in property <string> usb-serial: "—";
+    in property <string> firmware-version: "—";
+    in property <int> battery-percent: -1;   // drives the tone; -1 = unread
+    in property <string> battery-text: "—";
+    in property <string> mac-address: "—";
+    // Connection state of the headset's sidebar entry.
+    in property <string> status-text: "—";
+    in property <UiTone> status-tone: UiTone.neutral;
+    in property <bool> vendor-descriptor-ok: true;
+
+    in-out property <int> prompt-volume: 10; // 0..15
+
+    callback refresh-status();
+    callback select-sound-mode(int);        // prompt tone only: 2 = music mode (06 02), 3 = game mode (06 03)
+    callback set-onboard-dsp(bool);         // onboard EQ gate: true = on (06 01), false = bypass (06 00)
+    callback apply-prompt-volume(int);      // 0..15
+    callback select-auto-off-minutes(int);  // 0, 10, 20, 30, 60, 90
+    callback switch-connection-mode(int);   // 0 = 2.4G, 1 = Bluetooth (already in USB mode)
+    callback start-24g-pairing();
+}
+
+// USB 2.4G dongle workspace. Remote audio settings target the RF-linked
+// headset; they are plain commands without readback. Command 06 semantics
+// match HeadsetBridge.
+export global DongleBridge {
+    in property <string> serial: "—";
+    in property <string> firmware-version: "—";
+    in property <string> paired-headset-mac: "—";
+    in property <bool> rf-linked: false;
+    in property <bool> vendor-descriptor-ok: true;
+    in property <string> linked-headset-fw: "—";
+    in property <int> linked-headset-battery: -1;  // drives the tone; -1 = unread
+    in property <string> linked-headset-battery-text: "—";
+    in-out property <int> remote-prompt-volume: 10; // 0..15
+
+    // Reads the dongle and, when linked, the headset behind it.
+    callback refresh-status();
+    callback start-pairing();
+    callback select-remote-sound-mode(int);   // prompt tone only: 2 = music mode (06 02), 3 = game mode (06 03)
+    callback set-remote-onboard-dsp(bool);    // onboard EQ gate: true = on (06 01), false = bypass (06 00)
+    callback apply-remote-prompt-volume(int); // 0..15
+    callback select-remote-auto-off(int);     // 0, 10, 20, 30, 60, 90
+    callback remote-switch-connection-mode(int); // 1 = Bluetooth, 2 = USB
+}
+
+// Bluetooth workspace. Every setting here has a hardware readback, so the
+// views keep the selected state reported by the headset.
+export global BluetoothBridge {
+    in property <bool> connected: false; // control link established by the last read
+    in property <string> mac: "—";
+    in property <string> firmware: "—";
+    in property <int> battery: -1;   // drives the tone; -1 = unread
+    in property <string> battery-text: "—";
+    in-out property <string> device-name: ""; // empty until the headset reports it
+    in-out property <int> scene-mode: 0; // 0 = music mode, 1 = game mode
+    in-out property <int> eq-preset: 0;  // 0 = pop, 1 = classical, 2 = rock, 3 = custom
+    in-out property <[EqBandItem]> custom-eq-bands: [
+        { freq-hz: 100, label: "100 Hz Bass", gain-db: 0, q-factor: 7, gain-text: "Gain: 0 dB", q-text: "Q: 0.7" },
+        { freq-hz: 500, label: "500 Hz Low mids", gain-db: 0, q-factor: 7, gain-text: "Gain: 0 dB", q-text: "Q: 0.7" },
+        { freq-hz: 2000, label: "2 kHz High mids", gain-db: 0, q-factor: 7, gain-text: "Gain: 0 dB", q-text: "Q: 0.7" },
+        { freq-hz: 8000, label: "8 kHz Treble", gain-db: 0, q-factor: 7, gain-text: "Gain: 0 dB", q-text: "Q: 0.7" },
+    ];
+    in-out property <int> prompt-volume: 10;           // 0..15
+    in-out property <int> shutdown-timer-minutes: 0;   // 0, 10, 20, 30, 60, 90
+
+    callback refresh-state();
+    callback rename-device(string);
+    callback select-scene(int);
+    callback select-eq-preset(int);
+    callback update-eq-band(int, int, int); // (band_idx, gain_db, q_factor); applies immediately
+    callback reset-custom-eq();
+    callback apply-prompt-volume(int);
+    callback select-shutdown-timer(int);
+    callback switch-to-24g();
+    callback start-dongle-binding();
+    callback start-coordinated-binding();
+}
+
+// Firmware center for the headset and the 2.4G dongle.
+export global FirmwareBridge {
+    in-out property <UiFirmwareTarget> target: UiFirmwareTarget.headset;
+    in-out property <bool> use-bundled-firmware: true;
+    in-out property <string> custom-ufw-path: "";
+    in property <bool> ufw-valid: false;
+    in property <string> ufw-summary-title: "Bundled headset firmware";
+    in property <string> ufw-payload-size: "—";
+    in property <string> ufw-verdict: "Verifying…";
+    in property <bool> uboot-device-ready: false;
+    in property <string> uboot-device-label: "Not detected";
+    in property <bool> flashing-in-progress: false;
+    in property <int> flash-progress-percent: 0; // 0..100
+    in property <string> flash-stage-text: "Current stage: Ready"; // full line
+    in property <string> flash-log-text: "";
+
+    callback select-target(UiFirmwareTarget);
+    callback browse-custom-ufw();
+    callback inspect-selected-ufw();
+
+    public function choose-target(target: UiFirmwareTarget) {
+        self.target = target;
+        self.select-target(target);
+    }
+}
+
+// Linux USB quirk diagnosis and persistent configuration.
+export global QuirkBridge {
+    in property <bool> headset-quirk-active: false;
+    in property <bool> dongle-quirk-active: false;
+    in property <string> detected-usb-ports-summary: "Connected devices: waiting for detection…"; // full line
+    in property <bool> vendor-hid-descriptor-ok: true;
+    in property <string> last-action-result: "";
+    in property <UiTone> last-action-tone: UiTone.info;
+    // Exactly one is true once known: which persistent form of the USB
+    // parameter this kernel reads.
+    in property <bool> usbcore-builtin: false; // kernel command line
+    in property <bool> usbcore-module: false;  // modprobe.d file
+    // Persistent configuration snippets, injected from linux_quirk.rs (not localized)
+    in property <string> cmdline-snippet: "";
+    in property <string> modprobe-snippet: "";
+    in property <string> udev-snippet: "";
+
+    callback refresh-status();
+    callback apply-dynamic-quirk-and-reset();
+    callback copy-text-snippet(string);
+    callback install-persistent-config();
+}

@@ -1,0 +1,293 @@
+import { ScrollView, ComboBox } from "std-widgets.slint";
+import { Theme, SidebarDeviceItem, UiTone, UiDeviceKind } from "theme.slint";
+import { ShellBridge } from "bridges.slint";
+import { Texts } from "i18n.slint";
+import { Divider, StatusBadge, FluentActionBtn } from "components.slint";
+
+component SidebarDeviceCard inherits Rectangle {
+    in property <SidebarDeviceItem> item;
+    in property <bool> selected: false;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.item.name;
+    forward-focus: focus-scope;
+    border-radius: Theme.radius-lg;
+    border-width: (root.selected || focus-scope.has-focus) ? 2px : 1px;
+    border-color: (root.selected || focus-scope.has-focus) ? Theme.accent :
+                  card-touch.has-hover ? Theme.border-strong : Theme.border-subtle;
+    background: root.selected ? Theme.card-selected-bg :
+                card-touch.pressed ? Theme.card-selected-bg :
+                card-touch.has-hover ? Theme.card-hover-bg : Theme.card-bg;
+
+    focus-scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 10px;
+
+        // Left selection / kind indicator bar
+        Rectangle {
+            width: 4px;
+            border-radius: 2px;
+            background: root.selected ? Theme.accent :
+                        root.item.device-kind == UiDeviceKind.usb-headset ? Theme.info :
+                        root.item.device-kind == UiDeviceKind.usb-dongle ? Theme.success :
+                        root.item.device-kind == UiDeviceKind.bluetooth ? Theme.accent-primary :
+                        Theme.purple;
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 6px;
+
+            // Row 1: Device Name
+            Text {
+                text: root.item.name;
+                font-size: Theme.font-md;
+                font-weight: 700;
+                color: Theme.text-primary;
+                overflow: elide;
+            }
+
+            // Row 2: Device Type
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+
+                StatusBadge {
+                    text: root.item.transport-tag;
+                    tone: root.item.device-kind == UiDeviceKind.usb-dongle ? UiTone.success :
+                          root.item.device-kind == UiDeviceKind.uboot ? UiTone.purple :
+                          UiTone.info;
+                }
+            }
+
+            // Row 3: Serial number or Bluetooth address
+            if root.item.device-kind != UiDeviceKind.uboot : Text {
+                text: root.item.identity-text;
+                font-size: Theme.font-xs;
+                color: Theme.text-secondary;
+                overflow: elide;
+            }
+        }
+    }
+
+    card-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component DeviceSidebar inherits Rectangle {
+    width: 310px;
+    background: Theme.sidebar-bg;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+
+    VerticalLayout {
+        padding: Theme.space-md;
+        spacing: Theme.space-md;
+
+        // Brand header
+        Rectangle {
+            background: Theme.card-bg;
+            border-radius: Theme.radius-lg;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+
+            VerticalLayout {
+                padding: Theme.space-md;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    Rectangle {
+                        width: 10px;
+                        height: 20px;
+                        border-radius: 3px;
+                        background: Theme.hecate-red;
+                    }
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: Texts.brand;
+                        font-size: Theme.font-lg;
+                        font-weight: 800;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                // Language and theme
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    ComboBox {
+                        horizontal-stretch: 1;
+                        accessible-label: Texts.language;
+                        model: ShellBridge.language-options;
+                        current-index <=> ShellBridge.language-index;
+                        selected => { ShellBridge.select-language(self.current-index); }
+                    }
+
+                    FluentActionBtn {
+                        text: Theme.dark-mode ? Texts.theme-light : Texts.theme-dark;
+                        clicked => {
+                            Theme.dark-mode = !Theme.dark-mode;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    FluentActionBtn {
+                        horizontal-stretch: 1;
+                        text: ShellBridge.usb-busy ? Texts.detecting : Texts.refresh-devices;
+                        primary: true;
+                        enabled-state: !ShellBridge.usb-busy;
+                        clicked => { ShellBridge.refresh-devices(); }
+                    }
+
+                    FluentActionBtn {
+                        horizontal-stretch: 1;
+                        text: ShellBridge.bt-busy ? Texts.scanning : Texts.scan-bluetooth;
+                        enabled-state: !ShellBridge.bt-busy;
+                        clicked => { ShellBridge.scan-bluetooth(); }
+                    }
+                }
+            }
+        }
+
+        // Device list section header
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+
+            Text {
+                text: Texts.device-list;
+                font-size: Theme.font-xs;
+                font-weight: 700;
+                color: Theme.text-secondary;
+                vertical-alignment: center;
+            }
+        }
+
+        // Scrollable device switcher list
+        ScrollView {
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+
+                if ShellBridge.devices.length == 0 : Rectangle {
+                    background: Theme.card-bg;
+                    border-radius: Theme.radius-lg;
+                    border-width: 1px;
+                    border-color: Theme.border-subtle;
+
+                    VerticalLayout {
+                        padding: Theme.space-lg;
+                        spacing: 8px;
+
+                        Text {
+                            text: Texts.no-devices-title;
+                            font-size: Theme.font-md;
+                            font-weight: 700;
+                            color: Theme.text-primary;
+                        }
+
+                        Text {
+                            text: Texts.no-devices-hint;
+                            font-size: Theme.font-xs;
+                            color: Theme.text-secondary;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                for dev[idx] in ShellBridge.devices : SidebarDeviceCard {
+                    item: dev;
+                    selected: (idx == ShellBridge.selected-device-index) && !ShellBridge.showing-linux-quirk-view;
+                    clicked => { ShellBridge.choose-device(idx, dev.id); }
+                }
+            }
+        }
+
+        // Sidebar footer: Linux USB compatibility
+        if ShellBridge.is-linux : VerticalLayout {
+            spacing: 8px;
+
+            Divider {}
+
+            Rectangle {
+                accessible-role: button;
+                accessible-label: Texts.quirk-view-title;
+                forward-focus: quirk-focus;
+                border-radius: Theme.radius-md;
+                border-width: quirk-focus.has-focus ? 2px : 1px;
+                border-color: (ShellBridge.showing-linux-quirk-view || quirk-focus.has-focus) ? Theme.accent :
+                              ShellBridge.linux-quirk-ok ? Theme.success-border : Theme.warning-border;
+                background: ShellBridge.showing-linux-quirk-view ? Theme.card-selected-bg :
+                            quirk-touch.pressed ? Theme.card-selected-bg :
+                            quirk-touch.has-hover ? Theme.card-hover-bg :
+                            ShellBridge.linux-quirk-ok ? Theme.success-bg : Theme.warning-bg;
+
+                HorizontalLayout {
+                    padding: 10px;
+                    spacing: 8px;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        spacing: 2px;
+
+                        Text {
+                            text: Texts.quirk-view-title;
+                            font-size: Theme.font-sm;
+                            font-weight: 700;
+                            color: Theme.text-primary;
+                        }
+
+                        Text {
+                            text: ShellBridge.linux-quirk-ok ? Texts.quirk-active-summary : Texts.quirk-needs-fix-summary;
+                            font-size: Theme.font-xs;
+                            color: ShellBridge.linux-quirk-ok ? Theme.success : Theme.warning;
+                        }
+                    }
+
+                    StatusBadge {
+                        text: ShellBridge.linux-quirk-ok ? Texts.badge-ok : Texts.badge-needs-fix;
+                        tone: ShellBridge.linux-quirk-ok ? UiTone.success : UiTone.warning;
+                    }
+                }
+
+                quirk-focus := FocusScope {
+                    key-pressed(event) => {
+                        if (event.text == Key.Return || event.text == " ") {
+                            ShellBridge.flip-linux-quirk-view();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+
+                quirk-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { ShellBridge.flip-linux-quirk-view(); }
+                }
+            }
+        }
+    }
+}

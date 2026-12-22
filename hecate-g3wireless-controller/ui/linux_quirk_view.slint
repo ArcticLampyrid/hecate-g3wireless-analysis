@@ -1,0 +1,233 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, UiTone } from "theme.slint";
+import { ShellBridge, QuirkBridge } from "bridges.slint";
+import { Texts } from "i18n.slint";
+import { Divider, SectionCard, FluentBanner, MetricTile, FluentActionBtn, StatusBadge } from "components.slint";
+
+component SnippetCard inherits Rectangle {
+    in property <string> title: "";
+    in property <string> copy-label: Texts.copy;
+    in property <string> snippet: "";
+    // Whether this form applies to the running kernel; "" when unknown.
+    in property <string> fit-text: "";
+    in property <bool> fits: true;
+    callback copy-clicked(string);
+
+    background: Theme.card-alt-bg;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: Theme.space-sm;
+
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+                alignment: start;
+
+                Text {
+                    text: root.title;
+                    font-size: Theme.font-sm;
+                    font-weight: 700;
+                    color: Theme.text-primary;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+
+                if root.fit-text != "" : StatusBadge {
+                    text: root.fit-text;
+                    tone: root.fits ? UiTone.success : UiTone.neutral;
+                }
+            }
+
+            FluentActionBtn {
+                text: root.copy-label;
+                clicked => { root.copy-clicked(root.snippet); }
+            }
+        }
+
+        Text {
+            text: root.snippet;
+            font-size: Theme.font-xs;
+            font-weight: 500;
+            color: Theme.accent;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component LinuxQuirkView inherits Rectangle {
+    property <bool> all-ok: QuirkBridge.headset-quirk-active && QuirkBridge.dongle-quirk-active && QuirkBridge.vendor-hid-descriptor-ok;
+
+    background: transparent;
+
+    ScrollView {
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-lg;
+            alignment: start;
+
+            // Card 1: Diagnostics
+            SectionCard {
+                title: Texts.quirk-status-title;
+                badge-text: root.all-ok ? Texts.quirk-all-ok : Texts.quirk-needs-fix;
+                badge-tone: root.all-ok ? UiTone.success : UiTone.warning;
+
+                HorizontalLayout {
+                    spacing: Theme.space-md;
+
+                    MetricTile {
+                        label: Texts.quirk-headset;
+                        value: QuirkBridge.headset-quirk-active ? Texts.quirk-active : Texts.quirk-inactive;
+                        value-tone: QuirkBridge.headset-quirk-active ? UiTone.success : UiTone.warning;
+                    }
+
+                    MetricTile {
+                        label: Texts.quirk-dongle;
+                        value: QuirkBridge.dongle-quirk-active ? Texts.quirk-active : Texts.quirk-inactive;
+                        value-tone: QuirkBridge.dongle-quirk-active ? UiTone.success : UiTone.warning;
+                    }
+
+                    MetricTile {
+                        label: Texts.quirk-recognition;
+                        value: QuirkBridge.vendor-hid-descriptor-ok ? Texts.quirk-recognition-ok : Texts.quirk-restricted;
+                        value-tone: QuirkBridge.vendor-hid-descriptor-ok ? UiTone.success : UiTone.danger;
+                    }
+                }
+
+                if QuirkBridge.last-action-result != "" : FluentBanner {
+                    severity: QuirkBridge.last-action-tone;
+                    title: Texts.quirk-result;
+                    message: QuirkBridge.last-action-result;
+                }
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    spacing: Theme.space-md;
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: QuirkBridge.detected-usb-ports-summary;
+                        font-size: Theme.font-sm;
+                        color: Theme.text-secondary;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+
+                    FluentActionBtn {
+                        text: Texts.quirk-rescan;
+                        clicked => { QuirkBridge.refresh-status(); }
+                    }
+                }
+            }
+
+            // Card 2: Immediate fix of the USB parameter
+            SectionCard {
+                title: Texts.quirk-fix-now;
+                subtitle: Texts.quirk-fix-now-description;
+                badge-text: Texts.requires-admin;
+                badge-tone: UiTone.info;
+
+                HorizontalLayout {
+                    alignment: end;
+
+                    FluentActionBtn {
+                        text: ShellBridge.quirk-busy ? Texts.working : Texts.quirk-fix-now;
+                        primary: !root.all-ok;
+                        enabled-state: !ShellBridge.quirk-busy;
+                        clicked => { QuirkBridge.apply-dynamic-quirk-and-reset(); }
+                    }
+                }
+            }
+
+            // Card 3: Persistent configuration, two independent parts
+            SectionCard {
+                title: Texts.quirk-persistent-title;
+                subtitle: Texts.quirk-persistent-description;
+                badge-text: Texts.requires-admin;
+                badge-tone: UiTone.info;
+
+                // 1. Device access permission
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.quirk-access-title;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    Text {
+                        text: Texts.quirk-access-description;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    SnippetCard {
+                        title: Texts.quirk-udev-title;
+                        copy-label: Texts.copy-rule;
+                        snippet: QuirkBridge.udev-snippet;
+                        copy-clicked(txt) => { QuirkBridge.copy-text-snippet(txt); }
+                    }
+                }
+
+                Divider {}
+
+                // 2. USB enumeration compatibility parameter
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.quirk-param-title;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    Text {
+                        text: Texts.quirk-param-description;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    SnippetCard {
+                        title: Texts.quirk-modprobe-title;
+                        copy-label: Texts.copy-config;
+                        snippet: QuirkBridge.modprobe-snippet;
+                        fit-text: QuirkBridge.usbcore-module ? Texts.fits-here : QuirkBridge.usbcore-builtin ? Texts.not-applicable-here : "";
+                        fits: QuirkBridge.usbcore-module;
+                        copy-clicked(txt) => { QuirkBridge.copy-text-snippet(txt); }
+                    }
+
+                    SnippetCard {
+                        title: Texts.quirk-cmdline-title;
+                        copy-label: Texts.copy-parameter;
+                        snippet: QuirkBridge.cmdline-snippet;
+                        fit-text: QuirkBridge.usbcore-builtin ? Texts.fits-here : QuirkBridge.usbcore-module ? Texts.not-needed-here : "";
+                        fits: QuirkBridge.usbcore-builtin;
+                        copy-clicked(txt) => { QuirkBridge.copy-text-snippet(txt); }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+
+                    FluentActionBtn {
+                        text: ShellBridge.quirk-busy ? Texts.working : Texts.quirk-install;
+                        primary: true;
+                        enabled-state: !ShellBridge.quirk-busy;
+                        clicked => { QuirkBridge.install-persistent-config(); }
+                    }
+                }
+            }
+        }
+    }
+}

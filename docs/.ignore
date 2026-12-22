@@ -1,0 +1,4 @@
+# Hyalo/ripgrep discovery only; Git still ignores these private records.
+!**/*.local/
+!**/*.local/**
+!**/*.local.*

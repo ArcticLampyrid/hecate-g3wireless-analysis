@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+/hecate-g3wireless-controller/target/
+.pytest_cache/
+/temporary/
+# Workstation-local records inside the documentation bundle: never tracked
+# (do not use git add -f)
+/docs/**/*.local/
+/docs/**/*.local.*
+# Optional Hyalo snapshot query index; rebuild locally with `hyalo create-index`
+.hyalo-index
+.pi/
+.mcp.json

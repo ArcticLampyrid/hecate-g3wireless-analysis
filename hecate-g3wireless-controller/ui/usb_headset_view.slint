@@ -1,0 +1,272 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, UiTone } from "theme.slint";
+import { ShellBridge, HeadsetBridge } from "bridges.slint";
+import { Texts } from "i18n.slint";
+import { Divider, SectionCard, MetricTile, FluentActionBtn, PromptVolumeControl, AutoOffCommandGroup } from "components.slint";
+
+export component UsbHeadsetView inherits Rectangle {
+    background: transparent;
+
+    ScrollView {
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-lg;
+            alignment: start;
+
+            // Card 1: Device overview
+            SectionCard {
+                title: Texts.device-status;
+                badge-text: HeadsetBridge.status-text;
+                badge-tone: HeadsetBridge.status-tone;
+
+                HorizontalLayout {
+                    spacing: Theme.space-md;
+
+                    MetricTile {
+                        label: Texts.serial-number;
+                        value: HeadsetBridge.usb-serial;
+                    }
+
+                    MetricTile {
+                        label: Texts.firmware-version;
+                        value: HeadsetBridge.firmware-version;
+                        value-tone: UiTone.info;
+                    }
+
+                    MetricTile {
+                        label: Texts.battery-level;
+                        value: HeadsetBridge.battery-text;
+                        value-tone: HeadsetBridge.battery-percent < 0 ? UiTone.neutral : (HeadsetBridge.battery-percent <= 20 ? UiTone.danger : UiTone.success);
+                    }
+
+                    MetricTile {
+                        label: Texts.headset-mac;
+                        value: HeadsetBridge.mac-address;
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            text: ShellBridge.usb-busy ? Texts.working : Texts.refresh-status;
+                            primary: true;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => { HeadsetBridge.refresh-status(); }
+                        }
+                    }
+                }
+            }
+
+            // Card 2: Onboard EQ gate and prompt-tone triggers (write-only commands)
+            SectionCard {
+                title: Texts.sound-settings;
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.onboard-eq-title;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    Text {
+                        text: Texts.onboard-eq-description;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.onboard-eq-on;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => { HeadsetBridge.set-onboard-dsp(true); }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.onboard-eq-off;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => { HeadsetBridge.set-onboard-dsp(false); }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.sound-prompt-title;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    Text {
+                        text: Texts.sound-prompt-description;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.music-prompt;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => { HeadsetBridge.select-sound-mode(2); }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.game-prompt;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => { HeadsetBridge.select-sound-mode(3); }
+                        }
+                    }
+                }
+            }
+
+            // Card 3: Prompt volume and auto-off timer
+            SectionCard {
+                title: Texts.general-settings;
+
+                PromptVolumeControl {
+                    volume <=> HeadsetBridge.prompt-volume;
+                    enabled-state: HeadsetBridge.vendor-descriptor-ok;
+                    apply(v) => { HeadsetBridge.apply-prompt-volume(v); }
+                }
+
+                Divider {}
+
+                AutoOffCommandGroup {
+                    enabled-state: !ShellBridge.usb-busy;
+                    select(m) => { HeadsetBridge.select-auto-off-minutes(m); }
+                }
+            }
+
+            // Card 4: Connection mode, pairing and maintenance
+            SectionCard {
+                title: Texts.connection-maintenance;
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.connection-mode;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.switch-to-24g;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => { HeadsetBridge.switch-connection-mode(0); }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.switch-to-bluetooth;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => { HeadsetBridge.switch-connection-mode(1); }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.pairing-24g;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.headset-24g-pairing;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => { HeadsetBridge.start-24g-pairing(); }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.pair-together;
+                            primary: ShellBridge.dongle-also-connected;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => { ShellBridge.start-coordinated-pairing(); }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.maintenance;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.clear-bt-pairings;
+                            danger: true;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => {
+                                ShellBridge.request-confirm-action("headset-clear-bt");
+                            }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.factory-reset;
+                            danger: true;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => {
+                                ShellBridge.request-confirm-action("headset-factory-reset");
+                            }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.headset-enter-uboot;
+                            danger: true;
+                            enabled-state: !ShellBridge.usb-busy;
+                            clicked => {
+                                ShellBridge.request-confirm-action("headset-enter-uboot");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

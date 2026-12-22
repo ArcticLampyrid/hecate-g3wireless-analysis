@@ -1,0 +1,9 @@
+# i18n-embed / i18n-embed-fl configuration. `fl!` checks message IDs and
+# arguments against the fallback catalog at compile time.
+fallback_language = "en-US"
+
+[fluent]
+assets_dir = "i18n"
+# Catalog file name (`i18n/<language>/<domain>.ftl`), shared by `fl!` and
+# `fluent_language_loader!` for the library and the binary.
+domain = "hecate-g3wireless-controller"

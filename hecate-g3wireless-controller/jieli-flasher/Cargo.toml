@@ -1,0 +1,40 @@
+[package]
+name = "jieli-flasher"
+version = "0.1.0"
+edition = "2021"
+description = "Standalone Jieli new-UFW parser and UBOOT1.00 SCSI flasher for the 17 recovered Jieli loader families (BR21..WL83)"
+license = "MIT OR Apache-2.0"
+include = ["src/**/*.rs", "resources/loaders/*.bin", "README.md", "Cargo.toml"]
+
+[lib]
+name = "jieli_flasher"
+path = "src/lib.rs"
+
+[[bin]]
+name = "jieli-flasher"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[features]
+default = ["cli"]
+# The JSON command-line front end; library consumers can disable it.
+cli = ["dep:clap", "dep:serde", "dep:serde_json"]
+
+[dependencies]
+getrandom = "0.3"
+thiserror = "2"
+clap = { version = "4.6", features = ["derive"], optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_IscsiDisc",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+] }

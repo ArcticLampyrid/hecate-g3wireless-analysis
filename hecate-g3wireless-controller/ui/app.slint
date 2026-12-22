@@ -1,0 +1,173 @@
+import { Theme, SidebarDeviceItem, EqBandItem, UiTone, UiDeviceKind, UiFirmwareTarget } from "theme.slint";
+import { ShellBridge, HeadsetBridge, DongleBridge, BluetoothBridge, FirmwareBridge, QuirkBridge } from "bridges.slint";
+import { Texts, AutoOffOption } from "i18n.slint";
+import { StatusBadge, SectionCard, FluentBanner, FluentActionBtn, ConfirmDialog } from "components.slint";
+import { DeviceSidebar } from "sidebar.slint";
+import { UsbHeadsetView } from "usb_headset_view.slint";
+import { UsbDongleView } from "usb_dongle_view.slint";
+import { BluetoothView } from "bluetooth_view.slint";
+import { FirmwareView } from "firmware_view.slint";
+import { LinuxQuirkView } from "linux_quirk_view.slint";
+
+export { SidebarDeviceItem, EqBandItem, Theme, UiTone, UiDeviceKind, UiFirmwareTarget }
+export { ShellBridge, HeadsetBridge, DongleBridge, BluetoothBridge, FirmwareBridge, QuirkBridge }
+export { Texts, AutoOffOption }
+
+// Window shell only: every workspace reads and writes its bridge global
+// (bridges.slint), so nothing is forwarded through this component.
+export component AppWindow inherits Window {
+    title: Texts.app-title;
+    min-width: 920px;
+    min-height: 640px;
+    preferred-width: 1280px;
+    preferred-height: 840px;
+    background: Theme.window-bg;
+
+    property <string> resolved-device-title:
+        ShellBridge.showing-linux-quirk-view ? Texts.quirk-view-title :
+        ShellBridge.has-selection
+        ? ShellBridge.devices[ShellBridge.selected-device-index].title
+        : Texts.no-device-selected;
+    property <bool> workspace: ShellBridge.showing-device-workspace;
+    property <UiDeviceKind> kind: ShellBridge.resolved-device-kind;
+
+    HorizontalLayout {
+        DeviceSidebar {}
+
+        // Right active workspace
+        VerticalLayout {
+            horizontal-stretch: 1;
+
+            // Top workspace header and status notification bar
+            Rectangle {
+                background: Theme.workspace-header-bg;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+
+                VerticalLayout {
+                    padding-left: Theme.space-lg;
+                    padding-right: Theme.space-lg;
+                    padding-top: Theme.space-sm;
+                    padding-bottom: Theme.space-sm;
+                    spacing: 6px;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        spacing: Theme.space-md;
+
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.resolved-device-title;
+                            font-size: Theme.font-lg;
+                            font-weight: 800;
+                            color: Theme.text-primary;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+
+                        StatusBadge {
+                            max-width: 460px;
+                            text: ShellBridge.status-message;
+                            tone: ShellBridge.status-tone;
+                        }
+                    }
+
+                    // Optional Linux USB compatibility warning banner
+                    if ShellBridge.is-linux && !ShellBridge.linux-quirk-ok && !ShellBridge.showing-linux-quirk-view : FluentBanner {
+                        severity: UiTone.warning;
+                        title: Texts.quirk-banner-title;
+                        message: Texts.quirk-banner-message;
+                        action-text: Texts.quirk-banner-action;
+                        action-clicked => { ShellBridge.show-linux-quirk-view(); }
+                    }
+                }
+            }
+
+            // Main dynamic view switcher
+            Rectangle {
+                vertical-stretch: 1;
+                background: Theme.window-bg;
+
+                if ShellBridge.showing-linux-quirk-view : LinuxQuirkView {
+                    width: 100%;
+                    height: 100%;
+                }
+
+                if root.workspace && root.kind == UiDeviceKind.uboot : FirmwareView {
+                    width: 100%;
+                    height: 100%;
+                }
+
+                if root.workspace && root.kind == UiDeviceKind.usb-headset : UsbHeadsetView {
+                    width: 100%;
+                    height: 100%;
+                }
+
+                if root.workspace && root.kind == UiDeviceKind.usb-dongle : UsbDongleView {
+                    width: 100%;
+                    height: 100%;
+                }
+
+                if root.workspace && root.kind == UiDeviceKind.bluetooth : BluetoothView {
+                    width: 100%;
+                    height: 100%;
+                }
+
+                if root.workspace && root.kind == UiDeviceKind.none : VerticalLayout {
+                    padding: Theme.space-xl;
+                    alignment: center;
+
+                    SectionCard {
+                        title: Texts.welcome-title;
+                        subtitle: Texts.welcome-subtitle;
+
+                        Text {
+                            text: Texts.welcome-body;
+                            font-size: Theme.font-sm;
+                            color: Theme.text-secondary;
+                            wrap: word-wrap;
+                        }
+
+                        HorizontalLayout {
+                            spacing: Theme.space-md;
+
+                            FluentActionBtn {
+                                horizontal-stretch: 1;
+                                text: ShellBridge.usb-busy ? Texts.detecting : Texts.refresh-devices;
+                                primary: true;
+                                enabled-state: !ShellBridge.usb-busy;
+                                clicked => { ShellBridge.refresh-devices(); }
+                            }
+
+                            if ShellBridge.is-linux : FluentActionBtn {
+                                horizontal-stretch: 1;
+                                text: Texts.open-quirk-settings;
+                                clicked => { ShellBridge.show-linux-quirk-view(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Modal confirmation dialog overlay
+    ConfirmDialog {
+        width: 100%;
+        height: 100%;
+        open: ShellBridge.confirm-dialog-open;
+        title: ShellBridge.confirm-title;
+        description: ShellBridge.confirm-description;
+        warning-note: ShellBridge.confirm-warning;
+        danger: ShellBridge.confirm-danger;
+
+        confirmed => {
+            ShellBridge.confirm-dialog-open = false;
+            ShellBridge.confirm-action-accepted(ShellBridge.confirm-action-id);
+        }
+        cancelled => {
+            ShellBridge.confirm-dialog-open = false;
+            ShellBridge.confirm-action-cancelled();
+        }
+    }
+}

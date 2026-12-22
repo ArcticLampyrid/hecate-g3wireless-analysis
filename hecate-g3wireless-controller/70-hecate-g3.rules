@@ -1,0 +1,7 @@
+# Limit access to the two G3 devices' HID interfaces, not audio or other HID devices.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="35bb", ATTRS{idProduct}=="a21f", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="35bb", ATTRS{idProduct}=="a220", TAG+="uaccess"
+# Jieli UBOOT1.00 storage personality (4C4A:3442) used for firmware updates:
+# its SCSI generic and whole-disk nodes, so the session user can flash without root.
+SUBSYSTEM=="scsi_generic", ATTRS{idVendor}=="4c4a", ATTRS{idProduct}=="3442", TAG+="uaccess"
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ATTRS{idVendor}=="4c4a", ATTRS{idProduct}=="3442", TAG+="uaccess"

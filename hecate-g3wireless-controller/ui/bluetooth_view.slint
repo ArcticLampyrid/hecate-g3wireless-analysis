@@ -1,0 +1,475 @@
+import { ScrollView, LineEdit } from "std-widgets.slint";
+import { Theme, UiTone } from "theme.slint";
+import { ShellBridge, BluetoothBridge } from "bridges.slint";
+import { Texts } from "i18n.slint";
+import { Divider, IntSlider, SectionCard, StatusBadge, FluentBanner, MetricTile, OptionCardBtn, FluentActionBtn, PromptVolumeControl, TimerChipGroup } from "components.slint";
+
+export component BluetoothView inherits Rectangle {
+    // Settings need a live link and an idle worker; the refresh only an idle worker.
+    property <bool> controls-ready: BluetoothBridge.connected && !ShellBridge.bt-busy;
+
+    function apply-bt-name() {
+        if (root.controls-ready) {
+            BluetoothBridge.rename-device(BluetoothBridge.device-name);
+        }
+    }
+
+    background: transparent;
+
+    ScrollView {
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-lg;
+            alignment: start;
+
+            // Card 1: Bluetooth overview and device name
+            SectionCard {
+                title: Texts.device-status;
+                badge-text: BluetoothBridge.connected ? Texts.status-connected : Texts.not-connected;
+                badge-tone: BluetoothBridge.connected ? UiTone.success : UiTone.warning;
+
+                if !BluetoothBridge.connected : FluentBanner {
+                    severity: UiTone.warning;
+                    title: Texts.headset-not-connected;
+                    message: ShellBridge.bt-busy ? Texts.bt-connecting : Texts.bt-connect-hint;
+                    action-text: ShellBridge.bt-busy ? "" : Texts.refresh-status;
+                    action-clicked => { BluetoothBridge.refresh-state(); }
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-md;
+
+                    MetricTile {
+                        label: Texts.headset-mac;
+                        value: BluetoothBridge.mac;
+                    }
+
+                    MetricTile {
+                        label: Texts.firmware-version;
+                        value: BluetoothBridge.firmware;
+                        value-tone: UiTone.info;
+                    }
+
+                    MetricTile {
+                        label: Texts.battery-level;
+                        value: BluetoothBridge.battery-text;
+                        value-tone: BluetoothBridge.battery < 0 ? UiTone.neutral : (BluetoothBridge.battery <= 20 ? UiTone.danger : UiTone.success);
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        FluentActionBtn {
+                            text: ShellBridge.bt-busy ? Texts.working : Texts.refresh-status;
+                            primary: true;
+                            enabled-state: !ShellBridge.bt-busy;
+                            clicked => { BluetoothBridge.refresh-state(); }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.device-name;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-md;
+
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            enabled: root.controls-ready;
+                            text <=> BluetoothBridge.device-name;
+                            placeholder-text: Texts.device-name-placeholder;
+                            accepted => { root.apply-bt-name(); }
+                        }
+
+                        FluentActionBtn {
+                            text: Texts.save-name;
+                            primary: true;
+                            enabled-state: root.controls-ready;
+                            clicked => { root.apply-bt-name(); }
+                        }
+                    }
+
+                    Text {
+                        text: Texts.rename-hint;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                    }
+                }
+            }
+
+            // Card 2: Sound mode, EQ presets and custom equalizer
+            SectionCard {
+                title: Texts.sound-and-eq;
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.sound-mode;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-md;
+
+                        OptionCardBtn {
+                            title: Texts.music-mode;
+                            subtitle: Texts.music-mode-description;
+                            selected: BluetoothBridge.scene-mode == 0;
+                            enabled-state: root.controls-ready;
+                            clicked => { BluetoothBridge.select-scene(0); }
+                        }
+
+                        OptionCardBtn {
+                            title: Texts.game-mode;
+                            subtitle: Texts.game-mode-description;
+                            selected: BluetoothBridge.scene-mode == 1;
+                            enabled-state: root.controls-ready;
+                            clicked => { BluetoothBridge.select-scene(1); }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.eq-preset;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        OptionCardBtn {
+                            title: Texts.eq-pop;
+                            subtitle: Texts.eq-pop-description;
+                            selected: BluetoothBridge.eq-preset == 0;
+                            enabled-state: root.controls-ready;
+                            clicked => { BluetoothBridge.select-eq-preset(0); }
+                        }
+
+                        OptionCardBtn {
+                            title: Texts.eq-classical;
+                            subtitle: Texts.eq-classical-description;
+                            selected: BluetoothBridge.eq-preset == 1;
+                            enabled-state: root.controls-ready;
+                            clicked => { BluetoothBridge.select-eq-preset(1); }
+                        }
+
+                        OptionCardBtn {
+                            title: Texts.eq-rock;
+                            subtitle: Texts.eq-rock-description;
+                            selected: BluetoothBridge.eq-preset == 2;
+                            enabled-state: root.controls-ready;
+                            clicked => { BluetoothBridge.select-eq-preset(2); }
+                        }
+
+                        OptionCardBtn {
+                            title: Texts.eq-custom;
+                            subtitle: Texts.eq-custom-description;
+                            selected: BluetoothBridge.eq-preset == 3;
+                            enabled-state: root.controls-ready;
+                            clicked => { BluetoothBridge.select-eq-preset(3); }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                VerticalLayout {
+                    spacing: Theme.space-sm;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        spacing: Theme.space-sm;
+
+                        Text {
+                            text: Texts.eq-custom;
+                            font-size: Theme.font-sm;
+                            font-weight: 700;
+                            color: Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+
+                        FluentActionBtn {
+                            text: Texts.restore-defaults;
+                            enabled-state: root.controls-ready;
+                            clicked => { BluetoothBridge.reset-custom-eq(); }
+                        }
+                    }
+
+                    for band[idx] in BluetoothBridge.custom-eq-bands : Rectangle {
+                        background: Theme.card-alt-bg;
+                        border-radius: Theme.radius-md;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+
+                        VerticalLayout {
+                            padding: 10px;
+                            spacing: 6px;
+
+                            HorizontalLayout {
+                                alignment: space-between;
+                                spacing: Theme.space-md;
+
+                                Text {
+                                    text: band.label;
+                                    font-size: Theme.font-sm;
+                                    font-weight: 700;
+                                    color: Theme.text-primary;
+                                    vertical-alignment: center;
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+
+                                    StatusBadge {
+                                        text: band.gain-text;
+                                        tone: band.gain-db == 0 ? UiTone.neutral : (band.gain-db > 0 ? UiTone.success : UiTone.warning);
+                                    }
+
+                                    StatusBadge {
+                                        text: band.q-text;
+                                        tone: UiTone.purple;
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: Theme.space-md;
+
+                                Text {
+                                    width: 42px;
+                                    text: "-6 dB";
+                                    font-size: Theme.font-xs;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                }
+
+                                IntSlider {
+                                    horizontal-stretch: 1;
+                                    minimum: -6;
+                                    maximum: 6;
+                                    write-back: false;
+                                    enabled: root.controls-ready;
+                                    value-int: band.gain-db;
+                                    edited(v) => {
+                                        if (v != band.gain-db) {
+                                            BluetoothBridge.update-eq-band(idx, v, band.q-factor);
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    width: 42px;
+                                    text: "+6 dB";
+                                    font-size: Theme.font-xs;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 4px;
+
+                                    FluentActionBtn {
+                                        text: "Q 0.7";
+                                        active-chip: band.q-factor == 7;
+                                        enabled-state: root.controls-ready;
+                                        clicked => {
+                                            if (band.q-factor != 7) {
+                                                BluetoothBridge.update-eq-band(idx, band.gain-db, 7);
+                                            }
+                                        }
+                                    }
+
+                                    FluentActionBtn {
+                                        text: "Q 1.0";
+                                        active-chip: band.q-factor == 10;
+                                        enabled-state: root.controls-ready;
+                                        clicked => {
+                                            if (band.q-factor != 10) {
+                                                BluetoothBridge.update-eq-band(idx, band.gain-db, 10);
+                                            }
+                                        }
+                                    }
+
+                                    FluentActionBtn {
+                                        text: "Q 1.4";
+                                        active-chip: band.q-factor == 14;
+                                        enabled-state: root.controls-ready;
+                                        clicked => {
+                                            if (band.q-factor != 14) {
+                                                BluetoothBridge.update-eq-band(idx, band.gain-db, 14);
+                                            }
+                                        }
+                                    }
+
+                                    FluentActionBtn {
+                                        text: "Q 2.0";
+                                        active-chip: band.q-factor == 20;
+                                        enabled-state: root.controls-ready;
+                                        clicked => {
+                                            if (band.q-factor != 20) {
+                                                BluetoothBridge.update-eq-band(idx, band.gain-db, 20);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Card 3: Prompt volume and shutdown timer
+            SectionCard {
+                title: Texts.general-settings;
+
+                PromptVolumeControl {
+                    volume <=> BluetoothBridge.prompt-volume;
+                    enabled-state: BluetoothBridge.connected;
+                    apply(v) => { BluetoothBridge.apply-prompt-volume(v); }
+                }
+
+                Divider {}
+
+                TimerChipGroup {
+                    selected-minutes <=> BluetoothBridge.shutdown-timer-minutes;
+                    enabled-state: root.controls-ready;
+                    select-minutes(m) => { BluetoothBridge.select-shutdown-timer(m); }
+                }
+            }
+
+            // Card 4: Wireless mode, 2.4G pairing and maintenance
+            SectionCard {
+                title: Texts.connection-maintenance;
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.connection-mode;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.switch-to-24g;
+                            enabled-state: root.controls-ready;
+                            clicked => { BluetoothBridge.switch-to-24g(); }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.re-pair-bluetooth;
+                            enabled-state: root.controls-ready;
+                            clicked => {
+                                ShellBridge.request-confirm-action("bt-reenter-pairing");
+                            }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.pairing-24g;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.headset-24g-pairing;
+                            enabled-state: root.controls-ready;
+                            clicked => { BluetoothBridge.start-dongle-binding(); }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.pair-together;
+                            primary: ShellBridge.dongle-also-connected;
+                            enabled-state: root.controls-ready;
+                            clicked => { BluetoothBridge.start-coordinated-binding(); }
+                        }
+                    }
+                }
+
+                Divider {}
+
+                VerticalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        text: Texts.maintenance;
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.disconnect-bluetooth;
+                            enabled-state: root.controls-ready;
+                            danger: true;
+                            clicked => {
+                                ShellBridge.request-confirm-action("bt-disconnect");
+                            }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.power-off;
+                            enabled-state: root.controls-ready;
+                            danger: true;
+                            clicked => {
+                                ShellBridge.request-confirm-action("bt-power-off");
+                            }
+                        }
+
+                        FluentActionBtn {
+                            horizontal-stretch: 1;
+                            text: Texts.reset-headset;
+                            enabled-state: root.controls-ready;
+                            danger: true;
+                            clicked => {
+                                ShellBridge.request-confirm-action("bt-factory-reset");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

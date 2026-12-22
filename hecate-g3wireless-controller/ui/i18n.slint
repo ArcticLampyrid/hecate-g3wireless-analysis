@@ -1,0 +1,183 @@
+// Static window texts. English is the project language: these defaults are
+// the en-US catalog, and Rust (`src/i18n/texts.rs`) overwrites every
+// property from the catalog of the selected locale. Parameterized texts
+// either come fully formatted from the bridges or are pre-rendered here
+// per value (`volume-labels`, `auto-off-options`), so no view concatenates
+// words.
+
+// One auto-off choice: chip label and status badge of `minutes`.
+export struct AutoOffOption {
+    minutes: int,
+    label: string,
+    badge: string,
+}
+
+export global Texts {
+    in property <string> app-title: "HECATE G3 Wireless Controller";
+    in property <string> quirk-view-title: "Linux USB Compatibility";
+    in property <string> no-device-selected: "No device selected";
+    in property <string> quirk-banner-title: "Linux USB compatibility parameters are not active";
+    in property <string> quirk-banner-message: "Devices may connect in restricted mode, leaving some features unavailable. Open the compatibility settings to fix it in one step without replugging.";
+    in property <string> quirk-banner-action: "Open fix";
+    in property <string> welcome-title: "Welcome to the HECATE G3 Wireless Controller";
+    in property <string> welcome-subtitle: "Plug in the headset or the 2.4G dongle, or connect over Bluetooth, and the device appears in the list on the left.";
+    in property <string> welcome-body: "All three connection types can be used at the same time and switched from the list on the left:\n• USB headset: view its status and adjust sound and prompt tones.\n• 2.4G dongle: query the dongle even while the headset is off, and control the linked headset remotely.\n• Bluetooth headset: read and adjust sound, equalizer and auto-off.";
+    in property <string> detecting: "Detecting…";
+    in property <string> refresh-devices: "Refresh devices";
+    in property <string> open-quirk-settings: "Open Linux USB compatibility settings";
+    in property <string> brand: "HECATE G3 Controller";
+    in property <string> theme-light: "Light";
+    in property <string> theme-dark: "Dark";
+    in property <string> language: "Language";
+    in property <string> scanning: "Scanning…";
+    in property <string> scan-bluetooth: "Scan Bluetooth";
+    in property <string> device-list: "Devices";
+    in property <string> no-devices-title: "No devices detected";
+    in property <string> no-devices-hint: "Connect the headset, the 2.4G dongle or the Bluetooth headset, then click \"Refresh devices\" to detect again.";
+    in property <string> quirk-active-summary: "USB compatibility parameters active";
+    in property <string> quirk-needs-fix-summary: "USB compatibility parameters need fixing";
+    in property <string> badge-ok: "OK";
+    in property <string> badge-needs-fix: "Fix needed";
+    in property <string> prompt-volume: "Prompt volume";
+    in property <string> mute: "Mute";
+    in property <string> default-volume: "Default";
+    in property <string> auto-off: "Auto-off";
+    in property <string> confirm-execute: "Confirm";
+    in property <string> cancel: "Cancel";
+    in property <string> confirm-high-risk: "High-risk operation";
+    in property <string> confirm-badge: "Confirmation";
+    in property <string> confirm-banner-title: "Check before continuing";
+    in property <string> device-status: "Device status";
+    in property <string> serial-number: "Serial number";
+    in property <string> firmware-version: "Firmware version";
+    in property <string> battery-level: "Battery";
+    in property <string> headset-mac: "Headset MAC address";
+    in property <string> working: "Working…";
+    in property <string> refresh-status: "Refresh status";
+    in property <string> sound-settings: "Sound settings";
+    in property <string> onboard-eq-title: "Onboard EQ switch";
+    in property <string> onboard-eq-description: "Enables or bypasses the headset's built-in hardware EQ (the preset is chosen with the headset buttons or over Bluetooth). Turn the onboard EQ off when using THX, PipeWire or a system equalizer to avoid stacking two sound effects.";
+    in property <string> onboard-eq-on: "Turn on onboard EQ";
+    in property <string> onboard-eq-off: "Turn off onboard EQ";
+    in property <string> sound-prompt-title: "Play sound-mode prompt (no actual switch)";
+    in property <string> sound-prompt-description: "The firmware only plays a voice prompt; it does not switch or enable the onboard EQ (the official driver uses it to announce the PC software's sound mode).";
+    in property <string> music-prompt: "Music mode prompt";
+    in property <string> game-prompt: "Game mode prompt";
+    in property <string> general-settings: "General settings";
+    in property <string> connection-maintenance: "Connection and maintenance";
+    in property <string> connection-mode: "Connection mode";
+    in property <string> switch-to-24g: "Switch to 2.4G mode";
+    in property <string> switch-to-bluetooth: "Switch to Bluetooth mode";
+    in property <string> switch-to-usb: "Switch to USB mode";
+    in property <string> pairing-24g: "2.4G pairing";
+    in property <string> headset-24g-pairing: "Start 2.4G pairing on headset";
+    in property <string> pair-together: "Pair headset and dongle together";
+    in property <string> maintenance: "Maintenance";
+    in property <string> clear-bt-pairings: "Clear headset Bluetooth pairings";
+    in property <string> factory-reset: "Factory reset";
+    in property <string> headset-enter-uboot: "Put headset into update mode";
+    in property <string> status-connected: "Connected";
+    in property <string> status-needs-quirk: "Needs compatibility setup";
+    in property <string> linked-headset: "Linked headset";
+    in property <string> not-connected: "Not connected";
+    in property <string> headset-not-linked-title: "Headset not linked to the dongle";
+    in property <string> headset-not-linked-message: "Turn the headset on and switch it to 2.4G mode, then refresh the status. Dongle settings and maintenance are unaffected.";
+    in property <string> headset-connection-mode: "Headset connection mode";
+    in property <string> dongle-pairing: "Start pairing on dongle";
+    in property <string> reset-dongle: "Reset dongle";
+    in property <string> dongle-enter-uboot: "Put dongle into update mode";
+    in property <string> headset-not-connected: "Headset not connected";
+    in property <string> bt-connecting: "Connecting to the headset, please wait…";
+    in property <string> bt-connect-hint: "Make sure the headset is on and in Bluetooth mode, then refresh the status.";
+    in property <string> device-name: "Device name";
+    in property <string> device-name-placeholder: "Enter a new device name";
+    in property <string> save-name: "Save name";
+    in property <string> rename-hint: "Reconnect Bluetooth for the new name to take effect.";
+    in property <string> sound-and-eq: "Sound and equalizer";
+    in property <string> sound-mode: "Sound mode";
+    in property <string> music-mode: "Music mode";
+    in property <string> music-mode-description: "For everyday music and video";
+    in property <string> game-mode: "Game mode";
+    in property <string> game-mode-description: "Sharper footstep direction and spatial positioning";
+    in property <string> eq-preset: "Equalizer preset";
+    in property <string> eq-pop: "Pop";
+    in property <string> eq-pop-description: "Emphasizes vocals and punchy bass";
+    in property <string> eq-classical: "Classical";
+    in property <string> eq-classical-description: "Wide soundstage and instrument separation";
+    in property <string> eq-rock: "Rock";
+    in property <string> eq-rock-description: "Stronger bass impact and treble transients";
+    in property <string> eq-custom: "Custom equalizer";
+    in property <string> eq-custom-description: "Uses the four bands below";
+    in property <string> restore-defaults: "Restore defaults";
+    in property <string> re-pair-bluetooth: "Re-enter Bluetooth pairing";
+    in property <string> disconnect-bluetooth: "Disconnect Bluetooth";
+    in property <string> power-off: "Power off headset";
+    in property <string> reset-headset: "Reset headset";
+    in property <string> fw-select-title: "Choose device and firmware";
+    in property <string> fw-target: "Device to update";
+    in property <string> fw-target-headset: "Headset";
+    in property <string> fw-target-headset-description: "Update the headset's own firmware";
+    in property <string> fw-target-dongle: "2.4G dongle";
+    in property <string> fw-target-dongle-description: "Update the 2.4G dongle's firmware";
+    in property <string> fw-source: "Firmware source";
+    in property <string> fw-bundled: "Use bundled firmware";
+    in property <string> fw-bundled-headset: "Use the headset firmware shipped with the app";
+    in property <string> fw-bundled-dongle: "Use the dongle firmware shipped with the app";
+    in property <string> fw-local: "Choose a local firmware file";
+    in property <string> fw-local-description: "Pick a firmware file on this computer";
+    in property <string> fw-path-placeholder: "Firmware file path";
+    in property <string> browse: "Browse…";
+    in property <string> fw-status-title: "Firmware and device status";
+    in property <string> fw-size: "Firmware size";
+    in property <string> fw-verdict: "Verification";
+    in property <string> fw-update-device: "Update device";
+    in property <string> fw-start-title: "Start update";
+    in property <string> fw-flashing-warning: "Writing firmware. Do not disconnect USB!";
+    in property <string> fw-before-update: "Before updating";
+    in property <string> fw-flash-note: "Keep the USB cable connected while flashing. The device restarts automatically afterwards and returns to normal mode.";
+    in property <string> fw-start-flash: "Start flashing firmware";
+    in property <string> fw-log: "Update log";
+    in property <string> copy: "Copy";
+    in property <string> quirk-status-title: "USB compatibility status";
+    in property <string> quirk-all-ok: "Compatibility settings active";
+    in property <string> quirk-needs-fix: "Fix needed";
+    in property <string> quirk-headset: "Headset compatibility";
+    in property <string> quirk-dongle: "Dongle compatibility";
+    in property <string> quirk-active: "Active";
+    in property <string> quirk-inactive: "Inactive";
+    in property <string> quirk-recognition: "Device recognition";
+    in property <string> quirk-recognition-ok: "Normal";
+    in property <string> quirk-restricted: "Restricted mode";
+    in property <string> quirk-result: "Result";
+    in property <string> quirk-rescan: "Detect again";
+    in property <string> quirk-fix-now: "Fix now";
+    in property <string> quirk-fix-now-description: "Writes the USB compatibility parameter, configures device access permissions and resets the attached devices; takes effect immediately.";
+    in property <string> requires-admin: "Requires administrator authorization";
+    in property <string> quirk-persistent-title: "Persistent configuration";
+    in property <string> quirk-persistent-description: "The two items below serve different purposes and do not replace each other; configure both.";
+    in property <string> quirk-access-title: "1. Device access permissions";
+    in property <string> quirk-access-description: "Lets regular users access the headset, the dongle and update-mode devices directly, without administrator rights each time.";
+    in property <string> quirk-udev-title: "Device access rule — /etc/udev/rules.d/70-hecate-g3.rules";
+    in property <string> copy-rule: "Copy rule";
+    in property <string> quirk-param-title: "2. USB compatibility parameter";
+    in property <string> quirk-param-description: "Makes the devices connect with full functionality every time they are plugged in. The two forms below have the same effect; which one applies depends on how the kernel loads the USB core module, so use only the one that fits this computer.";
+    in property <string> quirk-modprobe-title: "Module configuration — /etc/modprobe.d/hecate-g3.conf";
+    in property <string> copy-config: "Copy configuration";
+    in property <string> quirk-cmdline-title: "Kernel command line — add to the boot configuration and reboot";
+    in property <string> copy-parameter: "Copy parameter";
+    in property <string> fits-here: "Applies to this computer";
+    in property <string> not-applicable-here: "Not applicable here";
+    in property <string> not-needed-here: "Not needed here";
+    in property <string> quirk-install: "Write persistent configuration";
+    // Prompt volume badge per level, indexed 0..15.
+    in property <[string]> volume-labels: ["Volume: 0 / 15", "Volume: 1 / 15", "Volume: 2 / 15", "Volume: 3 / 15", "Volume: 4 / 15", "Volume: 5 / 15", "Volume: 6 / 15", "Volume: 7 / 15", "Volume: 8 / 15", "Volume: 9 / 15", "Volume: 10 / 15", "Volume: 11 / 15", "Volume: 12 / 15", "Volume: 13 / 15", "Volume: 14 / 15", "Volume: 15 / 15"];
+    // Auto-off choices shared by the HID and Bluetooth views.
+    in property <[AutoOffOption]> auto-off-options: [
+        { minutes: 0, label: "Off", badge: "Auto-off disabled" },
+        { minutes: 10, label: "10 min", badge: "Auto-off in 10 min" },
+        { minutes: 20, label: "20 min", badge: "Auto-off in 20 min" },
+        { minutes: 30, label: "30 min", badge: "Auto-off in 30 min" },
+        { minutes: 60, label: "60 min", badge: "Auto-off in 60 min" },
+        { minutes: 90, label: "90 min", badge: "Auto-off in 90 min" },
+    ];
+}

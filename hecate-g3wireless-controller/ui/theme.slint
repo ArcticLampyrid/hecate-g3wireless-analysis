@@ -1,0 +1,133 @@
+// Semantic tone of badges, banners and metric values. `FluentBanner` renders
+// `neutral` as `info`; `MetricTile` renders `info` in the accent colour.
+export enum UiTone { neutral, success, warning, danger, info, purple }
+
+// Device personality of a sidebar entry and of the selected workspace.
+export enum UiDeviceKind {
+    none,
+    usb-headset,
+    usb-dongle,
+    bluetooth,
+    uboot,
+}
+
+// Device a firmware package is prepared for.
+export enum UiFirmwareTarget { headset, dongle }
+
+export struct SidebarDeviceItem {
+    id: string,
+    name: string,
+    device-kind: UiDeviceKind,
+    transport-tag: string,   // localized device type, e.g. "2.4G Dongle"
+    identity-text: string,   // localized serial number or Bluetooth address line
+    title: string,           // localized workspace header ("name — type")
+}
+
+export struct EqBandItem {
+    freq-hz: int,
+    label: string,           // localized band name
+    gain-db: int,            // -6 .. +6 dB
+    q-factor: int,           // Q factor scaled x10 (e.g. 10 = 1.0, 7 = 0.7, 25 = 2.5)
+    gain-text: string,       // localized gain badge
+    q-text: string,          // localized Q badge
+}
+
+export global Theme {
+    in-out property <bool> dark-mode: true;
+
+    // Fluent Surface Hierarchy
+    out property <color> window-bg: dark-mode ? #16181d : #f3f4f7;
+    out property <color> sidebar-bg: dark-mode ? #1c1f26 : #eaecf1;
+    out property <color> workspace-header-bg: dark-mode ? #1e2129 : #ffffff;
+    out property <color> card-bg: dark-mode ? #22262f : #ffffff;
+    out property <color> card-alt-bg: dark-mode ? #282d38 : #f7f8fa;
+    out property <color> card-hover-bg: dark-mode ? #2d3340 : #eef0f5;
+    out property <color> card-selected-bg: dark-mode ? #233349 : #e3effd;
+    out property <color> modal-backdrop: #00000099;
+
+    // Fluent 1px Borders
+    out property <color> border-subtle: dark-mode ? #323846 : #dfe3eb;
+    out property <color> border-strong: dark-mode ? #464e62 : #c5ccd8;
+    out property <color> border-accent: dark-mode ? #3b82f6 : #2563eb;
+
+    // Accent & Brand Colors
+    out property <color> accent: dark-mode ? #4cc2ff : #0067c0;
+    out property <color> accent-primary: dark-mode ? #2563eb : #0067c0;
+    out property <color> accent-hover: dark-mode ? #3b82f6 : #1d4ed8;
+    out property <color> accent-subtle: dark-mode ? #1d324d : #dbeafe;
+    out property <color> hecate-red: #e11d48;
+    out property <color> hecate-red-subtle: dark-mode ? #3f1825 : #ffe4e6;
+
+    // Typography Colors
+    out property <color> text-primary: dark-mode ? #f3f5f8 : #141821;
+    out property <color> text-secondary: dark-mode ? #a3adc2 : #4b5565;
+    out property <color> text-muted: dark-mode ? #6e788c : #7b8496;
+    out property <color> text-on-accent: #ffffff;
+
+    // Semantic Status Tokens
+    out property <color> success: dark-mode ? #34d399 : #059669;
+    out property <color> success-bg: dark-mode ? #132f28 : #d1fae5;
+    out property <color> success-border: dark-mode ? #1f5c4b : #6ee7b7;
+
+    out property <color> warning: dark-mode ? #fbbf24 : #d97706;
+    out property <color> warning-bg: dark-mode ? #332713 : #fef3c7;
+    out property <color> warning-border: dark-mode ? #6b4e1b : #fcd34d;
+
+    out property <color> danger: dark-mode ? #f87171 : #dc2626;
+    out property <color> danger-bg: dark-mode ? #36191d : #fee2e2;
+    out property <color> danger-border: dark-mode ? #6e2a33 : #fca5a5;
+
+    out property <color> info: dark-mode ? #60a5fa : #2563eb;
+    out property <color> info-bg: dark-mode ? #192942 : #dbeafe;
+    out property <color> info-border: dark-mode ? #2c4c7e : #93c5fd;
+
+    out property <color> purple: dark-mode ? #c084fc : #7c3aed;
+    out property <color> purple-bg: dark-mode ? #2c1d42 : #ede9fe;
+    out property <color> purple-border: dark-mode ? #53357d : #c4b5fd;
+
+    // Geometry & Spacing
+    out property <length> radius-sm: 4px;
+    out property <length> radius-md: 6px;
+    out property <length> radius-lg: 8px;
+    out property <length> radius-xl: 12px;
+
+    out property <length> space-xs: 4px;
+    out property <length> space-sm: 8px;
+    out property <length> space-md: 12px;
+    out property <length> space-lg: 16px;
+    out property <length> space-xl: 20px;
+
+    // Font Sizes
+    out property <length> font-xs: 12px;
+    out property <length> font-sm: 12px;
+    out property <length> font-md: 13px;
+    out property <length> font-lg: 15px;
+    out property <length> font-xl: 18px;
+    out property <length> font-xxl: 22px;
+
+    // Tone palette, the single mapping from UiTone to colours.
+    public pure function tone-fg(tone: UiTone) -> color {
+        if (tone == UiTone.success) { return root.success; }
+        if (tone == UiTone.warning) { return root.warning; }
+        if (tone == UiTone.danger) { return root.danger; }
+        if (tone == UiTone.info) { return root.info; }
+        if (tone == UiTone.purple) { return root.purple; }
+        return root.text-secondary;
+    }
+    public pure function tone-bg(tone: UiTone) -> color {
+        if (tone == UiTone.success) { return root.success-bg; }
+        if (tone == UiTone.warning) { return root.warning-bg; }
+        if (tone == UiTone.danger) { return root.danger-bg; }
+        if (tone == UiTone.info) { return root.info-bg; }
+        if (tone == UiTone.purple) { return root.purple-bg; }
+        return root.card-alt-bg;
+    }
+    public pure function tone-border(tone: UiTone) -> color {
+        if (tone == UiTone.success) { return root.success-border; }
+        if (tone == UiTone.warning) { return root.warning-border; }
+        if (tone == UiTone.danger) { return root.danger-border; }
+        if (tone == UiTone.info) { return root.info-border; }
+        if (tone == UiTone.purple) { return root.purple-border; }
+        return root.border-subtle;
+    }
+}

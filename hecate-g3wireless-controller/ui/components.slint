@@ -1,0 +1,669 @@
+import { Slider } from "std-widgets.slint";
+import { Theme, UiTone } from "theme.slint";
+import { Texts } from "i18n.slint";
+
+// 1px horizontal section divider
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.border-subtle;
+}
+
+// Integer slider. With `write-back`, `value-int` follows the handle while it
+// moves, so labels update live. `edited` fires once per gesture (drag
+// release, track click or arrow-key release) with the final value, so a
+// hardware write is sent once instead of for every intermediate step;
+// consumers ignore a value equal to the current setting.
+export component IntSlider inherits Rectangle {
+    in-out property <int> value-int: 0;
+    in property <int> minimum: 0;
+    in property <int> maximum: 100;
+    in property <int> step: 1;
+    in property <bool> enabled: true;
+    in property <bool> write-back: true;
+    callback edited(int);
+
+    pure function snap(v: float) -> int {
+        let s = Math.max(1, root.step);
+        Math.clamp(Math.round(v / s) * s, root.minimum, root.maximum)
+    }
+
+    height: 24px;
+
+    // The slider's own edits break its binding; follow external updates.
+    changed value-int => {
+        slider.value = root.value-int;
+    }
+
+    slider := Slider {
+        width: 100%;
+        height: 100%;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: Math.max(1, root.step);
+        enabled: root.enabled;
+        value: root.value-int;
+        changed(v) => {
+            if (root.write-back) {
+                root.value-int = root.snap(v);
+            }
+        }
+        released(v) => {
+            let snapped = root.snap(v);
+            self.value = snapped;
+            root.edited(snapped);
+        }
+    }
+}
+
+// Semantic status pill badge
+export component StatusBadge inherits Rectangle {
+    in property <string> text: "";
+    in property <UiTone> tone: UiTone.neutral;
+
+    height: 22px;
+    horizontal-stretch: 0;
+    border-radius: 11px;
+    border-width: 1px;
+    clip: true;
+    background: Theme.tone-bg(root.tone);
+    border-color: Theme.tone-border(root.tone);
+
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        alignment: center;
+
+        Text {
+            text: root.text;
+            font-size: Theme.font-xs;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+            color: Theme.tone-fg(root.tone);
+        }
+    }
+}
+
+// Fluent Surface Card with structured header and @children body
+export component SectionCard inherits Rectangle {
+    in property <string> title: "";
+    in property <string> subtitle: "";
+    in property <string> badge-text: "";
+    in property <UiTone> badge-tone: UiTone.neutral;
+    in property <bool> dimmed: false;
+
+    background: Theme.card-bg;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    opacity: root.dimmed ? 0.62 : 1.0;
+
+    VerticalLayout {
+        padding: Theme.space-lg;
+        spacing: Theme.space-md;
+
+        if root.title != "" : VerticalLayout {
+            spacing: 4px;
+
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+                alignment: space-between;
+
+                Text {
+                    text: root.title;
+                    font-size: Theme.font-lg;
+                    font-weight: 700;
+                    color: Theme.text-primary;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                if root.badge-text != "" : StatusBadge {
+                    text: root.badge-text;
+                    tone: root.badge-tone;
+                }
+            }
+
+            if root.subtitle != "" : Text {
+                text: root.subtitle;
+                font-size: Theme.font-sm;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+            }
+
+            Divider {}
+        }
+
+        @children
+    }
+}
+
+// Fluent Info / Warning / Error / Success Banner; a neutral severity renders as info
+export component FluentBanner inherits Rectangle {
+    in property <UiTone> severity: UiTone.info;
+    in property <string> title: "";
+    in property <string> message: "";
+    in property <string> action-text: "";
+    callback action-clicked();
+
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    property <UiTone> tone: root.severity == UiTone.neutral ? UiTone.info : root.severity;
+
+    background: Theme.tone-bg(root.tone);
+    border-color: Theme.tone-border(root.tone);
+
+    HorizontalLayout {
+        padding: Theme.space-md;
+        spacing: Theme.space-md;
+
+        Rectangle {
+            width: 4px;
+            border-radius: 2px;
+            background: Theme.tone-fg(root.tone);
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+
+            if root.title != "" : Text {
+                text: root.title;
+                font-size: Theme.font-md;
+                font-weight: 700;
+                color: Theme.tone-fg(root.tone);
+                wrap: word-wrap;
+            }
+
+            if root.message != "" : Text {
+                text: root.message;
+                font-size: Theme.font-sm;
+                color: Theme.text-primary;
+                wrap: word-wrap;
+            }
+        }
+
+        if root.action-text != "" : VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                accessible-role: button;
+                accessible-label: root.action-text;
+                forward-focus: banner-focus;
+                height: 30px;
+                border-radius: Theme.radius-sm;
+                border-width: banner-focus.has-focus ? 2px : 1px;
+                border-color: banner-focus.has-focus ? Theme.accent :
+                              (root.tone == UiTone.warning || root.tone == UiTone.danger) ? Theme.tone-fg(root.tone) :
+                              Theme.accent;
+                background: banner-touch.pressed ? Theme.card-selected-bg :
+                            banner-touch.has-hover ? Theme.card-hover-bg : Theme.card-bg;
+
+                banner-focus := FocusScope {
+                    key-pressed(event) => {
+                        if (event.text == Key.Return || event.text == " ") {
+                            root.action-clicked();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+
+                    Text {
+                        text: root.action-text;
+                        font-size: Theme.font-sm;
+                        font-weight: 600;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                banner-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.action-clicked(); }
+                }
+            }
+        }
+    }
+}
+
+// Compact Metric / Key-Value Tile
+export component MetricTile inherits Rectangle {
+    in property <string> label: "";
+    in property <string> value: "";
+    in property <string> subvalue: "";
+    in property <UiTone> value-tone: UiTone.neutral; // neutral = primary text, info = accent
+
+    background: Theme.card-alt-bg;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    horizontal-stretch: 1;
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 3px;
+
+        Text {
+            text: root.label;
+            font-size: Theme.font-xs;
+            color: Theme.text-secondary;
+        }
+
+        Text {
+            text: root.value;
+            font-size: Theme.font-md;
+            font-weight: 700;
+            color: root.value-tone == UiTone.neutral ? Theme.text-primary :
+                   root.value-tone == UiTone.info ? Theme.accent :
+                   Theme.tone-fg(root.value-tone);
+            wrap: word-wrap;
+        }
+
+        if root.subvalue != "" : Text {
+            text: root.subvalue;
+            font-size: Theme.font-xs;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Selectable Fluent Option Card / Segment Button
+export component OptionCardBtn inherits Rectangle {
+    in property <string> title: "";
+    in property <string> subtitle: "";
+    in property <bool> selected: false;
+    in property <bool> enabled-state: true;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.title;
+    forward-focus: focus-scope;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius-md;
+    border-width: (root.selected || focus-scope.has-focus) ? 2px : 1px;
+    // The selection stays visible while disabled (busy or link down).
+    border-color: (root.selected || focus-scope.has-focus) ? Theme.accent :
+                  !root.enabled-state ? Theme.border-subtle :
+                  opt-touch.has-hover ? Theme.border-strong : Theme.border-subtle;
+    background: root.selected ? Theme.card-selected-bg :
+                !root.enabled-state ? Theme.card-alt-bg :
+                opt-touch.pressed ? Theme.card-selected-bg :
+                opt-touch.has-hover ? Theme.card-hover-bg : Theme.card-alt-bg;
+    opacity: root.enabled-state ? 1.0 : 0.5;
+
+    focus-scope := FocusScope {
+        enabled: root.enabled-state;
+        key-pressed(event) => {
+            if (root.enabled-state && (event.text == Key.Return || event.text == " ")) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 4px;
+
+        Text {
+            text: root.title;
+            font-size: Theme.font-md;
+            font-weight: root.selected ? 700 : 600;
+            color: root.selected ? Theme.accent : Theme.text-primary;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.subtitle != "" : Text {
+            text: root.subtitle;
+            font-size: Theme.font-xs;
+            color: Theme.text-secondary;
+            wrap: word-wrap;
+        }
+    }
+
+    opt-touch := TouchArea {
+        enabled: root.enabled-state;
+        mouse-cursor: root.enabled-state ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Fluent Styled Action Button (Primary / Secondary / Danger / Subtle)
+export component FluentActionBtn inherits Rectangle {
+    in property <string> text: "";
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> active-chip: false;
+    in property <bool> enabled-state: true;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.text;
+    forward-focus: focus-scope;
+    height: 34px;
+    border-radius: Theme.radius-md;
+    border-width: focus-scope.has-focus ? 2px : 1px;
+    clip: true;
+    // An active chip stays visible while disabled (busy or link down).
+    border-color: !root.enabled-state ? (root.active-chip ? Theme.accent : Theme.border-subtle) :
+                  focus-scope.has-focus ? Theme.accent :
+                  root.danger ? Theme.danger-border :
+                  root.primary ? Theme.accent-primary :
+                  root.active-chip ? Theme.accent :
+                  btn-touch.has-hover ? Theme.border-strong : Theme.border-subtle;
+    background: !root.enabled-state ? (root.active-chip ? Theme.card-selected-bg : Theme.card-alt-bg) :
+                root.danger ? (btn-touch.pressed ? Theme.danger-border : (btn-touch.has-hover ? Theme.danger : Theme.danger-bg)) :
+                root.primary ? (btn-touch.pressed ? Theme.border-accent : (btn-touch.has-hover ? Theme.accent-hover : Theme.accent-primary)) :
+                root.active-chip ? Theme.card-selected-bg :
+                btn-touch.pressed ? Theme.card-selected-bg :
+                btn-touch.has-hover ? Theme.card-hover-bg : Theme.card-alt-bg;
+    opacity: root.enabled-state ? 1.0 : 0.48;
+
+    focus-scope := FocusScope {
+        enabled: root.enabled-state;
+        key-pressed(event) => {
+            if (root.enabled-state && (event.text == Key.Return || event.text == " ")) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        alignment: center;
+
+        Text {
+            text: root.text;
+            font-size: Theme.font-sm;
+            font-weight: (root.primary || root.danger || root.active-chip) ? 600 : 500;
+            color: !root.enabled-state ? (root.active-chip ? Theme.accent : Theme.text-muted) :
+                   root.primary ? Theme.text-on-accent :
+                   root.danger ? (btn-touch.has-hover ? Theme.text-on-accent : Theme.danger) :
+                   root.active-chip ? Theme.accent :
+                   Theme.text-primary;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    btn-touch := TouchArea {
+        enabled: root.enabled-state;
+        mouse-cursor: root.enabled-state ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Prompt volume (0..15), applied when a slider gesture ends or a preset is
+// chosen. HID has no readback, and the Bluetooth readback simply updates the
+// same value, so no pending/applied comparison is shown.
+export component PromptVolumeControl inherits VerticalLayout {
+    in property <string> label: Texts.prompt-volume;
+    in-out property <int> volume: 10;
+    in property <bool> enabled-state: true;
+    callback apply(int);
+
+    spacing: 8px;
+
+    HorizontalLayout {
+        alignment: space-between;
+        spacing: Theme.space-sm;
+
+        Text {
+            text: root.label;
+            font-size: Theme.font-sm;
+            font-weight: 700;
+            color: Theme.text-primary;
+            vertical-alignment: center;
+        }
+
+        StatusBadge {
+            text: Texts.volume-labels[Math.clamp(root.volume, 0, 15)];
+            tone: root.enabled-state ? UiTone.info : UiTone.neutral;
+        }
+    }
+
+    HorizontalLayout {
+        spacing: Theme.space-sm;
+
+        IntSlider {
+            horizontal-stretch: 1;
+            minimum: 0;
+            maximum: 15;
+            enabled: root.enabled-state;
+            value-int <=> root.volume;
+            edited(v) => { root.apply(v); }
+        }
+
+        FluentActionBtn {
+            text: Texts.mute;
+            enabled-state: root.enabled-state;
+            active-chip: root.volume == 0;
+            clicked => {
+                root.volume = 0;
+                root.apply(0);
+            }
+        }
+
+        FluentActionBtn {
+            text: Texts.default-volume;
+            enabled-state: root.enabled-state;
+            active-chip: root.volume == 10;
+            clicked => {
+                root.volume = 10;
+                root.apply(10);
+            }
+        }
+    }
+}
+
+// Bluetooth shutdown timer chips. The headset reports the active timer, so
+// the selected chip reflects the device rather than a local edit.
+export component TimerChipGroup inherits VerticalLayout {
+    in property <string> label: Texts.auto-off;
+    in-out property <int> selected-minutes: 0;
+    in property <bool> enabled-state: true;
+    callback select-minutes(int);
+
+    spacing: 8px;
+
+    HorizontalLayout {
+        alignment: space-between;
+        spacing: Theme.space-sm;
+
+        Text {
+            text: root.label;
+            font-size: Theme.font-sm;
+            font-weight: 700;
+            color: Theme.text-primary;
+            vertical-alignment: center;
+        }
+
+        // The badge of the selected choice; hidden badges take no width.
+        HorizontalLayout {
+            spacing: 0px;
+
+            for option in Texts.auto-off-options : StatusBadge {
+                visible: option.minutes == root.selected-minutes;
+                width: self.visible ? self.preferred-width : 0px;
+                text: option.badge;
+                tone: (!root.enabled-state || option.minutes == 0) ? UiTone.neutral : UiTone.success;
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+
+        for option in Texts.auto-off-options : FluentActionBtn {
+            horizontal-stretch: 1;
+            text: option.label;
+            enabled-state: root.enabled-state;
+            active-chip: root.selected-minutes == option.minutes;
+            clicked => {
+                root.selected-minutes = option.minutes;
+                root.select-minutes(option.minutes);
+            }
+        }
+    }
+}
+
+// Write-only auto-off timer: one command per choice, no remembered state.
+export component AutoOffCommandGroup inherits VerticalLayout {
+    in property <string> label: Texts.auto-off;
+    in property <bool> enabled-state: true;
+    callback select(int);
+
+    spacing: 8px;
+
+    Text {
+        text: root.label;
+        font-size: Theme.font-sm;
+        font-weight: 700;
+        color: Theme.text-primary;
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+
+        for option in Texts.auto-off-options : FluentActionBtn {
+            horizontal-stretch: 1;
+            text: option.label;
+            enabled-state: root.enabled-state;
+            clicked => { root.select(option.minutes); }
+        }
+    }
+}
+
+// Modal Confirmation Dialog for Destructive / Bootloader Actions
+export component ConfirmDialog inherits Rectangle {
+    in property <bool> open: false;
+    in property <string> title: "";
+    in property <string> description: "";
+    in property <string> warning-note: "";
+    in property <string> confirm-label: Texts.confirm-execute;
+    in property <string> cancel-label: Texts.cancel;
+    in property <bool> danger: true;
+    callback confirmed();
+    callback cancelled();
+
+    visible: root.open;
+    background: Theme.modal-backdrop;
+    forward-focus: dialog-focus;
+
+    changed open => {
+        if (root.open) {
+            dialog-focus.focus();
+        }
+    }
+
+    dialog-focus := FocusScope {
+        enabled: root.open;
+        key-pressed(event) => {
+            if (!root.open) {
+                return reject;
+            }
+            if (event.text == Key.Escape) {
+                root.cancelled();
+                return accept;
+            }
+            if (event.text == Key.Return) {
+                root.confirmed();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    // Absorb background clicks
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.cancelled(); }
+    }
+
+    HorizontalLayout {
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 480px;
+                background: Theme.card-bg;
+                border-radius: Theme.radius-xl;
+                border-width: 1px;
+                border-color: root.danger ? Theme.danger-border : Theme.border-strong;
+
+                // Prevent click-through inside dialog card
+                TouchArea {}
+
+                VerticalLayout {
+                    padding: Theme.space-xl;
+                    spacing: Theme.space-md;
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        alignment: space-between;
+
+                        Text {
+                            text: root.title;
+                            font-size: Theme.font-xl;
+                            font-weight: 700;
+                            color: root.danger ? Theme.danger : Theme.text-primary;
+                            overflow: elide;
+                        }
+
+                        StatusBadge {
+                            text: root.danger ? Texts.confirm-high-risk : Texts.confirm-badge;
+                            tone: root.danger ? UiTone.danger : UiTone.warning;
+                        }
+                    }
+
+                    Text {
+                        text: root.description;
+                        font-size: Theme.font-md;
+                        color: Theme.text-primary;
+                        wrap: word-wrap;
+                    }
+
+                    if root.warning-note != "" : FluentBanner {
+                        severity: root.danger ? UiTone.danger : UiTone.warning;
+                        title: Texts.confirm-banner-title;
+                        message: root.warning-note;
+                    }
+
+                    Divider {}
+
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: Theme.space-sm;
+
+                        FluentActionBtn {
+                            text: root.cancel-label;
+                            clicked => { root.cancelled(); }
+                        }
+
+                        FluentActionBtn {
+                            text: root.confirm-label;
+                            danger: root.danger;
+                            primary: !root.danger;
+                            clicked => { root.confirmed(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
